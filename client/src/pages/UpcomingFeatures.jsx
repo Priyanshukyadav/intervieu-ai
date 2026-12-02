@@ -17,15 +17,6 @@ import Footer from '../components/Footer'
 
 const coreFeatures = [
   {
-    icon: <FaBrain size={22} />,
-    label: "AI PRACTICE",
-    title: "Choose your interview length",
-    description:
-      "Set the number of questions before you begin. Choose anywhere from 5 to 25, so each AI interview fits your available time and practice goals.",
-    detail: "Pick a question count from 5–25",
-    accent: "bg-violet-50 text-violet-600",
-  },
-  {
     icon: <FaVideo size={22} />,
     label: "FREE COMMUNITY",
     title: "Peer-to-Peer Mock Arena with AI Referee",

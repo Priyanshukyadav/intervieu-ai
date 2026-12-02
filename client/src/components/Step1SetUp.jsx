@@ -1,5 +1,5 @@
 import React from 'react'
-import { motion } from "motion/react"
+import { motion as Motion } from "motion/react"
 import {
     FaUserTie,
     FaBriefcase,
@@ -18,8 +18,10 @@ function Step1SetUp({ onStart }) {
     const [role, setRole] = useState("");
     const [experience, setExperience] = useState("");
     const [mode, setMode] = useState("Technical");
+    const [questionCount, setQuestionCount] = useState(5);
     const [resumeFile, setResumeFile] = useState(null);
     const [loading, setLoading] = useState(false);
+    const [startError, setStartError] = useState("");
     const [projects, setProjects] = useState([]);
     const [skills, setSkills] = useState([]);
     const [resumeText, setResumeText] = useState("");
@@ -60,9 +62,10 @@ function Step1SetUp({ onStart }) {
             return;
         }
 
+        setStartError("");
         setLoading(true)
         try {
-           const result = await axios.post(ServerUrl + "/api/interview/generate-questions" , {role, experience, mode , resumeText, projects, skills } , {withCredentials:true}) 
+           const result = await axios.post(ServerUrl + "/api/interview/generate-questions" , {role, experience, mode , resumeText, projects, skills, questionCount } , {withCredentials:true})
            console.log(result.data)
            if(userData){
             dispatch(setUserData({...userData , credits:result.data.creditsLeft}))
@@ -72,11 +75,12 @@ function Step1SetUp({ onStart }) {
 
         } catch (error) {
             console.log(error)
+            setStartError(error.response?.data?.message || "Failed to start the interview. Please try again.");
             setLoading(false)
         }
     }
     return (
-        <motion.div
+        <Motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.6 }}
@@ -84,7 +88,7 @@ function Step1SetUp({ onStart }) {
 
             <div className='w-full max-w-6xl bg-white rounded-3xl shadow-2xl grid md:grid-cols-2 overflow-hidden'>
 
-                <motion.div
+                <Motion.div
                     initial={{ x: -80, opacity: 0 }}
                     animate={{ x: 0, opacity: 1 }}
                     transition={{ duration: 0.7 }}
@@ -116,7 +120,7 @@ function Step1SetUp({ onStart }) {
                                     text: "Performance Analytics",
                                 },
                             ].map((item, index) => (
-                                <motion.div key={index}
+                                <Motion.div key={index}
                                     initial={{ y: 30, opacity: 0 }}
                                     animate={{ y: 0, opacity: 1 }}
                                     transition={{ delay: 0.3 + index * 0.15 }}
@@ -125,18 +129,18 @@ function Step1SetUp({ onStart }) {
                                     {item.icon}
                                     <span className='text-gray-700 font-medium'>{item.text}</span>
 
-                                </motion.div>
+                                </Motion.div>
                             ))
                         }
                     </div>
 
 
 
-                </motion.div>
+                </Motion.div>
 
 
 
-                <motion.div
+                <Motion.div
                     initial={{ x: 80, opacity: 0 }}
                     animate={{ x: 0, opacity: 1 }}
                     transition={{ duration: 0.7 }}
@@ -179,8 +183,36 @@ function Step1SetUp({ onStart }) {
 
                         </select>
 
+                        {mode !== "DSA" && (
+                            <div className='rounded-xl border border-gray-200 bg-gray-50 px-4 py-4'>
+                                <div className='mb-3 flex items-center justify-between gap-3'>
+                                    <label htmlFor="questionCount" className='font-medium text-gray-700'>
+                                        Choose your interview length
+                                    </label>
+                                    <span className='whitespace-nowrap rounded-full bg-green-100 px-3 py-1 text-sm font-semibold text-green-700'>
+                                        {questionCount} questions
+                                    </span>
+                                </div>
+                                <input
+                                    id="questionCount"
+                                    type="range"
+                                    min="5"
+                                    max="25"
+                                    step="1"
+                                    value={questionCount}
+                                    onChange={(e) => setQuestionCount(Number(e.target.value))}
+                                    aria-valuetext={`${questionCount} questions`}
+                                    className='w-full accent-green-600'
+                                />
+                                <div className='mt-1 flex justify-between text-xs text-gray-500'>
+                                    <span>5</span>
+                                    <span>25</span>
+                                </div>
+                            </div>
+                        )}
+
                         {!analysisDone && (
-                            <motion.div
+                            <Motion.div
                                 whileHover={{ scale: 1.02 }}
                                 onClick={() => document.getElementById("resumeUpload").click()}
                                 className='border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer hover:border-green-500 hover:bg-green-50 transition'>
@@ -198,7 +230,7 @@ function Step1SetUp({ onStart }) {
                                 </p>
 
                                 {resumeFile && (
-                                    <motion.button
+                                    <Motion.button
                                         whileHover={{ scale: 1.02 }}
                                         onClick={(e) => {
                                             e.stopPropagation();
@@ -210,15 +242,15 @@ function Step1SetUp({ onStart }) {
 
 
 
-                                    </motion.button>)}
+                                    </Motion.button>)}
 
-                            </motion.div>
+                            </Motion.div>
 
 
                         )}
 
                         {analysisDone && (
-                            <motion.div
+                            <Motion.div
                                 initial={{ opacity: 0, y: 20 }}
                                 animate={{ opacity: 1, y: 0 }}
                                 className='bg-gray-50 border border-gray-200 rounded-xl p-5 space-y-4'>
@@ -251,26 +283,32 @@ function Step1SetUp({ onStart }) {
                                     </div>
                                 )}
 
-                            </motion.div>
+                            </Motion.div>
                         )}
 
 
-                        <motion.button
+                        {startError && (
+                            <p role="alert" className='rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700'>
+                                {startError}
+                            </p>
+                        )}
+
+                        <Motion.button
                         onClick={handleStart}
                             disabled={(mode !== "DSA" && (!role || !experience)) || loading}
                             whileHover={{ scale: 1.03 }}
                             whileTap={{ scale: 0.95 }}
                             className='w-full disabled:bg-gray-600 bg-green-600 hover:bg-green-700 text-white py-3 rounded-full text-lg font-semibold transition duration-300 shadow-md'>
-                            {loading ? "Staring...":"Start Interview"}
+                            {loading ? "Starting...":"Start Interview"}
 
 
-                        </motion.button>
+                        </Motion.button>
                     </div>
 
-                </motion.div>
+                </Motion.div>
             </div>
 
-        </motion.div>
+        </Motion.div>
     )
 }
 

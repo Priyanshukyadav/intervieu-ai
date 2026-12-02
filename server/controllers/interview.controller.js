@@ -86,10 +86,17 @@ Return strictly JSON:
 export const generateQuestion = async (req, res) => {
   try {
     let { role, experience, mode, resumeText, projects, skills } = req.body
+    const questionCount = req.body?.questionCount ?? 5;
 
     role = role?.trim();
     experience = experience?.trim();
     mode = mode?.trim();
+
+    if (!Number.isInteger(questionCount) || questionCount < 5 || questionCount > 25) {
+      return res.status(400).json({
+        message: "Question count must be an integer between 5 and 25."
+      });
+    }
 
     if (!role || !experience || !mode) {
       return res.status(400).json({ message: "Role, Experience and Mode are required." })
@@ -143,7 +150,7 @@ You are a real human interviewer conducting a professional interview.
 
 Speak in simple, natural English as if you are directly talking to the candidate.
 
-Generate exactly 5 interview questions.
+Generate exactly ${questionCount} interview questions.
 
 Strict Rules:
 - Each question must contain between 15 and 25 words.
@@ -156,11 +163,7 @@ Strict Rules:
 - Questions must feel practical and realistic.
 
 Difficulty progression:
-Question 1 → easy  
-Question 2 → easy  
-Question 3 → medium  
-Question 4 → medium  
-Question 5 → hard  
+Progress from easy to medium to hard. Use roughly the first 40% for easy questions, the middle 40% for medium questions, and the final 20% for hard questions.
 
 Make questions based on the candidate’s role, experience,interviewMode, projects, skills, and resume details.
 `
@@ -184,15 +187,14 @@ Make questions based on the candidate’s role, experience,interviewMode, projec
     }
 
     const questionsArray = aiResponse
-      .split("\n")
+      .split(/\r?\n/)
       .map(q => q.trim())
       .filter(q => q.length > 0)
-      .slice(0, 5);
+      .slice(0, questionCount);
 
-    if (questionsArray.length === 0) {
-      
-      return res.status(500).json({
-        message: "AI failed to generate questions."
+    if (questionsArray.length !== questionCount) {
+      return res.status(502).json({
+        message: `AI returned ${questionsArray.length} questions; ${questionCount} are required. Please try again.`
       });
     }
 
@@ -205,11 +207,20 @@ Make questions based on the candidate’s role, experience,interviewMode, projec
       experience,
       mode,
       resumeText: safeResume,
-      questions: questionsArray.map((q, index) => ({
-        question: q,
-        difficulty: ["easy", "easy", "medium", "medium", "hard"][index],
-        timeLimit: [60, 60, 90, 90, 120][index],
-      }))
+      questions: questionsArray.map((question, index) => {
+        const progress = (index + 1) / questionCount;
+        const difficulty = progress <= 0.4
+          ? "easy"
+          : progress <= 0.8
+            ? "medium"
+            : "hard";
+
+        return {
+          question,
+          difficulty,
+          timeLimit: difficulty === "easy" ? 60 : difficulty === "medium" ? 90 : 120,
+        };
+      })
     })
 
     res.json({
