@@ -1,6 +1,6 @@
 import React from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { motion } from "motion/react"
+import { motion as Motion } from "motion/react"
 import { BsRobot, BsCoin } from "react-icons/bs";
 import { HiOutlineLogout } from "react-icons/hi";
 import { FaUserAstronaut } from "react-icons/fa";
@@ -32,7 +32,7 @@ function Navbar() {
     }
   return (
     <div className='bg-[#f3f3f3] flex justify-center px-4 pt-6'>
-        <motion.div 
+        <Motion.div
         initial={{opacity:0 , y:-40}}
         animate={{opacity:1 , y:0}}
         transition={{duration: 0.3}}
@@ -46,6 +46,16 @@ function Navbar() {
             </div>
 
             <div className='flex items-center gap-6  relative'>
+                <button
+                    onClick={() => {
+                        setShowCreditPopup(false);
+                        setShowUserPopup(false);
+                        navigate("/peer-arena");
+                    }}
+                    className='rounded-full border border-sky-200 bg-sky-50 px-3 py-2 text-sm font-medium text-sky-700 hover:bg-sky-100 transition whitespace-nowrap'
+                >
+                    Peer Arena
+                </button>
                 <button
                     onClick={() => {
                         setShowCreditPopup(false);
@@ -110,7 +120,7 @@ function Navbar() {
 
 
 
-        </motion.div>
+        </Motion.div>
 
         {showAuth && <AuthModel onClose={()=>setShowAuth(false)}/>}
       

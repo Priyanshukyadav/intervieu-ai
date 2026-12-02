@@ -13,7 +13,10 @@ import InterviewReport from './pages/InterviewReport'
 import UpcomingFeatures from './pages/UpcomingFeatures'
 import PeerArena from './pages/PeerArena'
 
-export const ServerUrl = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/$/, "")
+const defaultApiUrl = import.meta.env.DEV && typeof window !== "undefined"
+  ? `${window.location.protocol}//${window.location.hostname}:8000`
+  : "http://localhost:8000"
+export const ServerUrl = (import.meta.env.VITE_API_URL || defaultApiUrl).replace(/\/$/, "")
 
 function App() {
 
@@ -40,6 +43,9 @@ function App() {
       <Route path='/pricing' element={<Pricing/>}/>
       <Route path='/upcoming' element={<UpcomingFeatures/>}/>
       <Route path='/upcoming/peer-arena' element={<PeerArena/>}/>
+      <Route path='/peer-arena' element={<PeerArena/>}/>
+      <Route path='/peer-arena/invite/:inviteCode' element={<PeerArena/>}/>
+      <Route path='/peer-arena/session/:sessionId' element={<PeerArena/>}/>
       <Route path='/report/:id' element={<InterviewReport/>}/>
 
 
