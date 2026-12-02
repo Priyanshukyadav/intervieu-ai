@@ -11,6 +11,7 @@ import InterviewHistory from './pages/InterviewHistory'
 import Pricing from './pages/Pricing'
 import InterviewReport from './pages/InterviewReport'
 import UpcomingFeatures from './pages/UpcomingFeatures'
+import PeerArena from './pages/PeerArena'
 
 export const ServerUrl = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/$/, "")
 
@@ -38,6 +39,7 @@ function App() {
       <Route path='/history' element={<InterviewHistory/>}/>
       <Route path='/pricing' element={<Pricing/>}/>
       <Route path='/upcoming' element={<UpcomingFeatures/>}/>
+      <Route path='/upcoming/peer-arena' element={<PeerArena/>}/>
       <Route path='/report/:id' element={<InterviewReport/>}/>
 
 

@@ -24,6 +24,7 @@ const coreFeatures = [
       "Practice by video with another student for free. A disclosed AI co-pilot can keep time, give the interviewer private follow-up prompts, and provide feedback to both peers.",
     detail: "Free peer interviews with AI-guided prompts and feedback",
     accent: "bg-sky-50 text-sky-600",
+    path: "/upcoming/peer-arena",
   },
   {
     icon: <FaComments size={22} />,
@@ -171,6 +172,15 @@ function UpcomingFeatures() {
                     <FaCheckCircle className="mt-0.5 shrink-0 text-emerald-500" />
                     <span>{feature.detail}</span>
                   </div>
+                  {feature.path && (
+                    <button
+                      type="button"
+                      onClick={() => navigate(feature.path)}
+                      className="mt-5 self-start rounded-full bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-700"
+                    >
+                      Explore feature
+                    </button>
+                  )}
                 </article>
               ))}
             </div>
