@@ -5,7 +5,7 @@ const questionsSchema = new mongoose.Schema({
   difficulty: String,
   timeLimit: Number,
   answer: String,
-  feedback: String,
+  fecedbak: String,
   score: { type: Number, default: 0 },
   confidence: { type: Number, default: 0 },
 communication: { type: Number, default: 0 },

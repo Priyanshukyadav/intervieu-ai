@@ -101,6 +101,10 @@ function clearSessionTimers(sessionId, timers) {
 }
 
 export default function configurePeerArena(io, allowedOrigins) {
+  if (!process.env.TURN_SERVER_URL || !process.env.TURN_SERVER_SHARED_SECRET) {
+    console.warn("Peer Arena TURN is not configured; calls may fail on restrictive mobile or carrier networks.");
+  }
+
   const waitingQueue = [];
   const transcriptBuffers = new Map();
   const followUpRequests = new Map();

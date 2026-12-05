@@ -92,6 +92,10 @@ Notes:
 - `CLIENT_URL` accepts a comma-separated list of allowed origins.
 - `VITE_API_URL` should be the API base URL with no trailing slash.
 - Render provides `PORT` automatically in production.
+- Peer Arena uses STUN by default. Configure `TURN_SERVER_URL` and
+  `TURN_SERVER_SHARED_SECRET` with credentials from a TURN provider so calls can
+  connect through restrictive carrier and firewall networks. Without TURN, some
+  mobile networks cannot establish a peer-to-peer connection.
 
 ## Run locally
 

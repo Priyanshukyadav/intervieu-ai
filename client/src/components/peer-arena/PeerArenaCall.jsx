@@ -26,6 +26,10 @@ function PeerArenaCall({ socket, session, onLeave, onTranscriptionStatusChange }
   const peerConnectionRef = useRef(null)
   const peerMediaReadyRef = useRef(false)
   const offerStartedRef = useRef(false)
+  const iceRestartInProgressRef = useRef(false)
+  const iceRestartAttemptsRef = useRef(0)
+  const iceRestartTimerRef = useRef(null)
+  const restartIceRef = useRef(null)
   const pendingIceCandidatesRef = useRef([])
   const recognitionRef = useRef(null)
   const recognitionActiveRef = useRef(false)
@@ -55,6 +59,92 @@ function PeerArenaCall({ socket, session, onLeave, onTranscriptionStatusChange }
     }
   }, [onTranscriptionStatusChange])
 
+  const sendSignal = useCallback((type, data) => new Promise(resolve => {
+    if (!isMountedRef.current) {
+      resolve(false)
+      return
+    }
+    socket.timeout(10000).emit('arena:signal', { type, data }, (timeoutError, response) => {
+      if (!isMountedRef.current) {
+        resolve(false)
+        return
+      }
+      if (timeoutError || !response?.ok) {
+        setCallError(response?.message || 'Could not send call setup data.')
+        resolve(false)
+        return
+      }
+      resolve(true)
+    })
+  }), [socket])
+
+  const restartIce = useCallback(async () => {
+    const connection = peerConnectionRef.current
+    if (
+      !connection
+      || String(session.offererUserId) !== String(session.yourUserId)
+      || iceRestartInProgressRef.current
+      || iceRestartAttemptsRef.current >= 3
+      || connection.signalingState !== 'stable'
+      || !['disconnected', 'failed'].includes(connection.iceConnectionState)
+    ) return
+
+    iceRestartInProgressRef.current = true
+    iceRestartAttemptsRef.current += 1
+    setCallStatus('Connection interrupted. Trying to restore the call...')
+
+    try {
+      const offer = await connection.createOffer({ iceRestart: true })
+      if (!isMountedRef.current) return
+      await connection.setLocalDescription(offer)
+      if (!isMountedRef.current) return
+      const sent = await sendSignal('offer', {
+        type: connection.localDescription.type,
+        sdp: connection.localDescription.sdp,
+      })
+      if (!sent) {
+        await connection.setLocalDescription({ type: 'rollback' })
+        iceRestartInProgressRef.current = false
+        return
+      }
+      clearTimeout(iceRestartTimerRef.current)
+      iceRestartTimerRef.current = setTimeout(async () => {
+        if (['disconnected', 'failed'].includes(connection.iceConnectionState)) {
+          if (connection.signalingState !== 'stable') {
+            try {
+              await connection.setLocalDescription({ type: 'rollback' })
+            } catch (error) {
+              setCallError(error.message || 'Could not retry the video connection.')
+              return
+            }
+          }
+          iceRestartInProgressRef.current = false
+          if (iceRestartAttemptsRef.current < 3) {
+            restartIceRef.current?.()
+          } else {
+            setCallStatus('Could not restore the call. This network may require a TURN server.')
+          }
+        } else {
+          iceRestartInProgressRef.current = false
+        }
+      }, 10000)
+    } catch (error) {
+      if (connection.signalingState !== 'stable') {
+        try {
+          await connection.setLocalDescription({ type: 'rollback' })
+        } catch {
+          setCallError('Could not reset the video connection after a restart attempt.')
+        }
+      }
+      iceRestartInProgressRef.current = false
+      if (isMountedRef.current) {
+        setCallError(error.message || 'Could not restart the video connection.')
+      }
+    }
+  }, [sendSignal, session.offererUserId, session.yourUserId])
+
+  restartIceRef.current = restartIce
+
   const createPeerConnection = useCallback((stream = localStreamRef.current) => {
     if (peerConnectionRef.current) return peerConnectionRef.current
 
@@ -77,24 +167,32 @@ function PeerArenaCall({ socket, session, onLeave, onTranscriptionStatusChange }
       if (connection.connectionState === 'connected') {
         setCallStatus('You are connected to your peer.')
       } else if (connection.connectionState === 'failed') {
-        setCallStatus('The direct connection failed. Check your network and try again.')
+        setCallStatus('Connection failed. Retrying; restrictive mobile networks may require a TURN server.')
       } else if (connection.connectionState === 'disconnected') {
         setCallStatus('Connection interrupted. Trying to reconnect...')
+      }
+    }
+    connection.oniceconnectionstatechange = () => {
+      if (connection.iceConnectionState === 'connected' || connection.iceConnectionState === 'completed') {
+        clearTimeout(iceRestartTimerRef.current)
+        iceRestartInProgressRef.current = false
+        iceRestartAttemptsRef.current = 0
+        setCallStatus('You are connected to your peer.')
+      } else if (connection.iceConnectionState === 'failed') {
+        clearTimeout(iceRestartTimerRef.current)
+        restartIceRef.current?.()
+      } else if (connection.iceConnectionState === 'disconnected') {
+        clearTimeout(iceRestartTimerRef.current)
+        iceRestartTimerRef.current = setTimeout(() => {
+          if (connection.iceConnectionState === 'disconnected') {
+            restartIceRef.current?.()
+          }
+        }, 5000)
       }
     }
     peerConnectionRef.current = connection
     return connection
   }, [session.iceServers, socket])
-
-  const sendSignal = useCallback((type, data) => {
-    if (!isMountedRef.current) return
-    socket.emit('arena:signal', { type, data }, response => {
-      if (!isMountedRef.current) return
-      if (!response?.ok) {
-        setCallError(response?.message || 'Could not send call setup data.')
-      }
-    })
-  }, [socket])
 
   const maybeCreateOffer = useCallback(async () => {
     if (
@@ -146,6 +244,8 @@ function PeerArenaCall({ socket, session, onLeave, onTranscriptionStatusChange }
         })
       } else if (type === 'answer') {
         await connection.setRemoteDescription(data)
+        clearTimeout(iceRestartTimerRef.current)
+        iceRestartInProgressRef.current = false
         const pendingCandidates = pendingIceCandidatesRef.current
         pendingIceCandidatesRef.current = []
         await Promise.all(pendingCandidates.map(candidate => connection.addIceCandidate(candidate)))
@@ -176,8 +276,12 @@ function PeerArenaCall({ socket, session, onLeave, onTranscriptionStatusChange }
       peerMediaReadyRef.current = true
       maybeCreateOffer()
     }
+    const handlePeerReconnected = () => restartIceRef.current?.()
+    const handleSocketReconnect = () => restartIceRef.current?.()
     socket.on('arena:peer-media-ready', handlePeerMediaReady)
     socket.on('arena:signal', handleSignal)
+    socket.on('arena:peer-reconnected', handlePeerReconnected)
+    socket.on('connect', handleSocketReconnect)
     const handleFollowUpPrompt = ({ prompt } = {}) => {
       if (typeof prompt === 'string') setFollowUpPrompt(prompt)
     }
@@ -185,6 +289,8 @@ function PeerArenaCall({ socket, session, onLeave, onTranscriptionStatusChange }
     return () => {
       socket.off('arena:peer-media-ready', handlePeerMediaReady)
       socket.off('arena:signal', handleSignal)
+      socket.off('arena:peer-reconnected', handlePeerReconnected)
+      socket.off('connect', handleSocketReconnect)
       socket.off('arena:follow-up-prompt', handleFollowUpPrompt)
     }
   }, [handleSignal, maybeCreateOffer, socket])
@@ -194,11 +300,13 @@ function PeerArenaCall({ socket, session, onLeave, onTranscriptionStatusChange }
     return () => {
       isMountedRef.current = false
       stopTranscription(false)
+      clearTimeout(iceRestartTimerRef.current)
       localStreamRef.current?.getTracks().forEach(track => track.stop())
       if (peerConnectionRef.current) {
         peerConnectionRef.current.onicecandidate = null
         peerConnectionRef.current.ontrack = null
         peerConnectionRef.current.onconnectionstatechange = null
+        peerConnectionRef.current.oniceconnectionstatechange = null
         peerConnectionRef.current.close()
       }
     }
